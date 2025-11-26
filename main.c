@@ -15,6 +15,18 @@ void display_menu() {
     printf("Select an option (1-7): ");
 }
 
+void change_method() { }
+
+void change_url() { }
+
+void manage_headers() { }
+
+void change_body() { }
+
+void view_request() { }
+
+void send_request() { }
+
 int main() {
     printf("Welcome to REST API Tester\n");
 
@@ -23,6 +35,32 @@ int main() {
         display_menu();
         scanf("%d", &choice);
         getchar();
+
+        switch (choice) {
+            case 1:
+                change_method();
+                break;
+            case 2:
+                change_url();
+                break;
+            case 3:
+                manage_headers();
+                break;
+            case 4:
+                change_body();
+                break;
+            case 5:
+                view_request();
+                break;
+            case 6:
+                send_request();
+                break;
+            case 7:
+                printf("Exiting...\n");
+                return 0;
+            default:
+                printf("Invalid choice. Please try again.\n");
+        }
     }
     return 0;
 }
