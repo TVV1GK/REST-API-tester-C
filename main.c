@@ -1,7 +1,23 @@
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 #define false 0
 #define true 1
+
+#define MAX_METHOD_LEN 10
+#define MAX_URL_LEN 512
+#define MAX_HEADERS 15
+#define MAX_HEADER_LEN 512
+#define MAX_BODY_LEN 2048
+
+struct APIRequest {
+    char method[MAX_METHOD_LEN];
+    char url[MAX_URL_LEN];
+    char headers[MAX_HEADERS][MAX_HEADER_LEN];
+    int header_count;
+    char body[MAX_BODY_LEN];
+};
 
 void display_menu() {
     printf("\n=== REST API Tester ===\n");
@@ -28,6 +44,8 @@ void view_request() { }
 void send_request() { }
 
 int main() {
+    struct APIRequest request = {0};
+    strcpy_s(request.method, MAX_METHOD_LEN, "GET");
     printf("Welcome to REST API Tester\n");
 
     int choice;
