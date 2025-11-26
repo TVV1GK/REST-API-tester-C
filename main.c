@@ -85,7 +85,22 @@ void change_method(struct APIRequest* request) {
     printf("Method set to: %s\n", request->method);
 }
 
-void change_url() { }
+void change_url(struct APIRequest* request) {
+    printf("\nEnter request URL: ");
+    fgets(request->url, MAX_URL_LEN, stdin);
+
+    if (request->url[strcspn(request->url, "\n")] == '\0') {
+        int c = getchar();
+        if (c != '\n' && c != '\0') {
+            clear_input_buffer();
+            printf("URL too long! Maximum length is %d characters.\n", MAX_URL_LEN - 1);
+            return;
+        }
+    }
+
+    request->url[strcspn(request->url, "\n")] = 0;
+    printf("URL set to: %s\n", request->url);
+}
 
 void manage_headers() { }
 
@@ -118,7 +133,7 @@ int main() {
                 change_method(&request);
                 break;
             case 2:
-                change_url();
+                change_url(&request);
                 break;
             case 3:
                 manage_headers();
