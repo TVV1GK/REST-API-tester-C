@@ -275,7 +275,17 @@ void change_body(struct APIRequest* request) {
     printf("\n");
 }
 
-void view_request() { }
+void display_request(struct APIRequest* request) {
+    printf("\n--- Current Request ---\n");
+    printf("Method: %s\n", request->method);
+    printf("URL: %s\n", strlen(request->url) > 0 ? request->url : "[not set]");
+    printf("Headers (%d):\n", request->header_count);
+    for (int i = 0; i < request->header_count; i++) {
+        printf("  %s\n", request->headers[i]);
+    }
+    printf("Body:\n%s\n", strlen(request->body) > 0 ? request->body : "[empty]");
+    printf("-----------------------\n");
+}
 
 void send_request() { }
 
@@ -311,7 +321,7 @@ int main() {
                 change_body(&request);
                 break;
             case 5:
-                view_request();
+                display_request(&request);
                 break;
             case 6:
                 send_request();
