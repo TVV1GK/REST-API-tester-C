@@ -32,6 +32,14 @@ void display_main_menu() {
 }
 
 void change_method() { }
+void clear_input_buffer() {
+    int c;
+    do {
+        c = getchar();
+    }
+    while (c != '\n' && c != '\0');
+}
+
 
 void change_url() { }
 
@@ -54,11 +62,7 @@ int main() {
         display_main_menu();
         result = scanf("%d", &choice);
         
-        int c;
-        do {
-            c = getchar();
-        }
-        while (c != '\n' && c != '\0');
+        clear_input_buffer();
         
         if (result != 1) {
             printf("Invalid choice. Please try again.\n");
