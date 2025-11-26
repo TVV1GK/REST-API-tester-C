@@ -31,7 +31,16 @@ void display_main_menu() {
     printf("Select an option (1-7): ");
 }
 
-void change_method() { }
+void display_method_menu() {
+    printf("\nSelect HTTP Method:\n");
+    printf("1. GET\n");
+    printf("2. POST\n");
+    printf("3. PUT\n");
+    printf("4. DELETE\n");
+    printf("5. PATCH\n");
+    printf("Select method (1-5): ");
+}
+
 void clear_input_buffer() {
     int c;
     do {
@@ -40,6 +49,41 @@ void clear_input_buffer() {
     while (c != '\n' && c != '\0');
 }
 
+void change_method(struct APIRequest* request) {
+    display_method_menu();
+
+    int choice;
+    int result = scanf("%d", &choice);
+
+    clear_input_buffer();
+
+    if (result != 1) {
+        printf("Invalid choice. Method has not been changed.\n");
+        return;
+    }
+    
+    switch (choice) {
+        case 1:
+            strcpy_s(request->method, MAX_METHOD_LEN, "GET");
+            break;
+        case 2:
+            strcpy_s(request->method, MAX_METHOD_LEN, "POST");
+            break;
+        case 3:
+            strcpy_s(request->method, MAX_METHOD_LEN, "PUT");
+            break;
+        case 4:
+            strcpy_s(request->method, MAX_METHOD_LEN, "DELETE");
+            break;
+        case 5:
+            strcpy_s(request->method, MAX_METHOD_LEN, "PATCH");
+            break;
+        default:
+            printf("Invalid choice. Method has not been changed.\n");
+            return;
+    }
+    printf("Method set to: %s\n", request->method);
+}
 
 void change_url() { }
 
@@ -71,7 +115,7 @@ int main() {
 
         switch (choice) {
             case 1:
-                change_method();
+                change_method(&request);
                 break;
             case 2:
                 change_url();
