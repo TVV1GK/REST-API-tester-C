@@ -41,6 +41,16 @@ void display_method_menu() {
     printf("Select method (1-5): ");
 }
 
+void display_header_menu() {
+    printf("\n--- Header Management ---\n");
+    printf("1. Add Header\n");
+    printf("2. View Headers\n");
+    printf("3. Delete 1 Header\n");
+    printf("4. Delete All Headers\n");
+    printf("5. Return to Main Menu\n");
+    printf("Select option (1-5): ");
+}
+
 void clear_input_buffer() {
     int c;
     do {
@@ -112,7 +122,126 @@ void change_url(struct APIRequest* request) {
     printf("URL set to: %s\n", request->url);
 }
 
-void manage_headers() { }
+void add_header(struct APIRequest* request) {
+    if (request->header_count >= MAX_HEADERS) {
+        printf("Maximum headers reached! (%d)\n", MAX_HEADERS);
+        return;
+    }
+
+    printf("\nEnter header (e.g., Content-Type: application/json): ");
+    char temp_header[MAX_HEADER_LEN];
+    fgets(temp_header, MAX_HEADER_LEN, stdin);
+
+    if (has_fgets_overflown(temp_header, MAX_HEADER_LEN, "Header")) {
+        printf("Header has not been added.\n");
+        return;
+    }
+
+    temp_header[strcspn(temp_header, "\n")] = 0;
+    strcpy_s(request->headers[request->header_count], MAX_HEADER_LEN, temp_header);
+    request->header_count++;
+    printf("Header added: %s\n", request->headers[request->header_count - 1]);
+}
+
+void display_headers(struct APIRequest* request) {
+    if (request->header_count == 0) {
+        printf("\nNo headers set.\n");
+    } else {
+        printf("\nCurrent Headers:\n");
+        for (int i = 0; i < request->header_count; i++) {
+            printf("%d. %s\n", i + 1, request->headers[i]);
+        }
+    }
+}
+
+void delete_header(struct APIRequest* request) {
+    if (request->header_count == 0) {
+        printf("\nNo headers to delete.\n");
+        return;
+    }
+    
+    display_headers(request);
+
+    printf("Enter header number to delete (1-%d, 0 to cancel): ", request->header_count);
+    int choice;
+    int result = scanf("%d", &choice);
+
+    clear_input_buffer();
+
+    if(result && choice == 0) {
+        printf("Cancelled. No header deleted.\n");
+        return;
+    } else if (result != 1 || choice < 1 || choice > request->header_count) {
+        printf("Invalid choice. No header deleted.\n");
+        return;
+    }
+
+    char deleted_header[MAX_HEADER_LEN];
+    strcpy_s(deleted_header, MAX_HEADER_LEN, request->headers[choice - 1]);
+    for (int i = choice - 1; i < request->header_count - 1; i++) {
+        strcpy_s(request->headers[i], MAX_HEADER_LEN, request->headers[i + 1]);
+    }
+    request->header_count--;
+    printf("Header %d deleted: %s\n", choice, deleted_header);
+}
+
+void delete_all_headers(struct APIRequest* request) {
+    if (request->header_count == 0) {
+        printf("\nNo headers to delete.\n");
+        return;
+    }
+
+    display_headers(request);
+
+    printf("Are you sure you want to delete all headers? (y/n): ");
+    char confirm;
+    int result = scanf(" %c", &confirm);
+
+    clear_input_buffer();
+
+    if (result != 1 || (confirm != 'y' && confirm != 'Y')) {
+        printf("Cancelled. No headers deleted.\n");
+        return;
+    }
+
+    request->header_count = 0;
+    printf("All headers deleted.\n");
+}
+
+void manage_headers(struct APIRequest* request) {
+    while (true) {
+        display_header_menu();
+        
+        int choice;
+        int result = scanf("%d", &choice);
+
+        clear_input_buffer();
+
+        if (result != 1) {
+            printf("Invalid choice.\n");
+            continue;
+        }
+        
+        switch (choice) {
+            case 1:
+                add_header(request);
+                break;
+            case 2:
+                display_headers(request);
+                break;
+            case 3:
+                delete_header(request);
+                break;
+            case 4:
+                delete_all_headers(request);
+                break;
+            case 5:
+                return;
+            default:
+                printf("Invalid choice.\n");
+        }
+    }
+}
 
 void change_body() { }
 
@@ -146,7 +275,7 @@ int main() {
                 change_url(&request);
                 break;
             case 3:
-                manage_headers();
+                manage_headers(&request);
                 break;
             case 4:
                 change_body();
