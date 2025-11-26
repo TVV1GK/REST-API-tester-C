@@ -31,10 +31,21 @@ int main() {
     printf("Welcome to REST API Tester\n");
 
     int choice;
+    int result;
     while (true) {
         display_menu();
-        scanf("%d", &choice);
-        getchar();
+        result = scanf("%d", &choice);
+        
+        int c;
+        do {
+            c = getchar();
+        }
+        while (c != '\n' && c != '\0');
+        
+        if (result != 1) {
+            printf("Invalid choice. Please try again.\n");
+            continue;
+        }
 
         switch (choice) {
             case 1:
