@@ -19,7 +19,7 @@ struct APIRequest {
     char body[MAX_BODY_LEN];
 };
 
-void display_menu() {
+void display_main_menu() {
     printf("\n=== REST API Tester ===\n");
     printf("1. Change Method\n");
     printf("2. Change URL\n");
@@ -51,7 +51,7 @@ int main() {
     int choice;
     int result;
     while (true) {
-        display_menu();
+        display_main_menu();
         result = scanf("%d", &choice);
         
         int c;
