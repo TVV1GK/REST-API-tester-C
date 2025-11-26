@@ -49,6 +49,18 @@ void clear_input_buffer() {
     while (c != '\n' && c != '\0');
 }
 
+int has_fgets_overflown(char* buffer, int max_len, const char* name) {
+    if (buffer[strcspn(buffer, "\n")] == '\0') {
+        int c = getchar();
+        if (c != '\n' && c != '\0') {
+            clear_input_buffer();
+            printf("%s too long! Maximum length is %d characters.\n", name, max_len - 1);
+            return true;
+        }
+    }
+    return false;
+}
+
 void change_method(struct APIRequest* request) {
     display_method_menu();
 
@@ -87,18 +99,16 @@ void change_method(struct APIRequest* request) {
 
 void change_url(struct APIRequest* request) {
     printf("\nEnter request URL: ");
-    fgets(request->url, MAX_URL_LEN, stdin);
+    char temp_url[MAX_URL_LEN];
+    fgets(temp_url, MAX_URL_LEN, stdin);
 
-    if (request->url[strcspn(request->url, "\n")] == '\0') {
-        int c = getchar();
-        if (c != '\n' && c != '\0') {
-            clear_input_buffer();
-            printf("URL too long! Maximum length is %d characters.\n", MAX_URL_LEN - 1);
-            return;
-        }
+    if (has_fgets_overflown(temp_url, MAX_URL_LEN, "URL")) {
+        printf("URL has not been changed.\n");
+        return;
     }
 
-    request->url[strcspn(request->url, "\n")] = 0;
+    temp_url[strcspn(temp_url, "\n")] = 0;
+    strcpy_s(request->url, MAX_URL_LEN, temp_url);
     printf("URL set to: %s\n", request->url);
 }
 
