@@ -117,7 +117,7 @@ void change_url(struct APIRequest* request) {
         return;
     }
 
-    temp_url[strcspn(temp_url, "\n")] = 0;
+    temp_url[strcspn(temp_url, "\n")] = '\0';
     strcpy_s(request->url, MAX_URL_LEN, temp_url);
     printf("URL set to: %s\n", request->url);
 }
@@ -137,7 +137,7 @@ void add_header(struct APIRequest* request) {
         return;
     }
 
-    temp_header[strcspn(temp_header, "\n")] = 0;
+    temp_header[strcspn(temp_header, "\n")] = '\0';
     strcpy_s(request->headers[request->header_count], MAX_HEADER_LEN, temp_header);
     request->header_count++;
     printf("Header added: %s\n", request->headers[request->header_count - 1]);
