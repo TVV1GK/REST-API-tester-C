@@ -243,7 +243,37 @@ void manage_headers(struct APIRequest* request) {
     }
 }
 
-void change_body() { }
+void change_body(struct APIRequest* request) {
+    printf("\nEnter request body (press Enter twice to finish):\n");
+    
+    char line[MAX_BODY_LEN];
+    char temp_body[MAX_BODY_LEN] = "";
+    
+    while (true) {
+        printf("> ");
+        fgets(line, MAX_BODY_LEN, stdin);
+
+        if (has_fgets_overflown(line, MAX_BODY_LEN, "Body")) {
+            printf("Body has not been changed.\n");
+            return;
+        } else if (line[0] == '\n') {
+            break;
+        } else if (strlen(temp_body) + strlen(line) >= MAX_BODY_LEN) {
+            printf("Body too long! Maximum length is %d characters.\n", MAX_BODY_LEN - 1);
+            return;
+        }
+
+        if (strlen(temp_body) > 0) {
+            strcat_s(temp_body, MAX_BODY_LEN, "\n");
+        }
+        line[strcspn(line, "\n")] = '\0';
+        strcat_s(temp_body, MAX_BODY_LEN, line);
+    }
+
+    strcpy_s(request->body, MAX_BODY_LEN, temp_body);
+    printf("\nBody set to:\n%s", request->body);
+    printf("\n");
+}
 
 void view_request() { }
 
@@ -278,7 +308,7 @@ int main() {
                 manage_headers(&request);
                 break;
             case 4:
-                change_body();
+                change_body(&request);
                 break;
             case 5:
                 view_request();
