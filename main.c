@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <curl/curl.h>
 
 #define false 0
 #define true 1
@@ -17,6 +18,11 @@ struct APIRequest {
     char headers[MAX_HEADERS][MAX_HEADER_LEN];
     int header_count;
     char body[MAX_BODY_LEN];
+};
+
+struct ResponseData {
+    char* data;
+    size_t size;
 };
 
 void display_main_menu() {
@@ -293,7 +299,91 @@ void display_request(struct APIRequest* request) {
     printf("-----------------------\n");
 }
 
-void send_request() { }
+static size_t write_callback(void* data, size_t size, size_t nmemb, void* clientp) {
+    size_t realsize = nmemb;
+    struct ResponseData* mem = (struct ResponseData*)clientp;
+    char* ptr = realloc(mem->data, mem->size + realsize + 1);
+    
+    if (!ptr) {
+        printf("Error: Not enough memory for response\n");
+        return 0;
+    }
+    
+    mem->data = ptr;
+    memcpy(&(mem->data[mem->size]), data, realsize);
+    mem->size += realsize;
+    mem->data[mem->size] = 0;
+    
+    return realsize;
+}
+
+void send_request(struct APIRequest* request) {
+    if (strlen(request->url) == 0) {
+        printf("Error: URL is not set\n");
+        return;
+    }
+
+    CURLcode res = curl_global_init(CURL_GLOBAL_ALL);
+
+    if (res != CURLE_OK) {
+        printf("Error: curl global initialization failed: %s\n", curl_easy_strerror(res));
+        return;
+    }
+
+    CURL* curl = curl_easy_init();
+    if (!curl) {
+        printf("Error: Failed to initialize curl\n");
+        curl_global_cleanup();
+        return;
+    }
+
+    struct ResponseData response = {0};
+
+    curl_easy_setopt(curl, CURLOPT_URL, request->url);
+    curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 1L);
+    curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, request->method);
+
+    struct curl_slist* headers = NULL;
+    if (request->header_count > 0) {
+        for (int i = 0; i < request->header_count; i++) {
+            headers = curl_slist_append(headers, request->headers[i]);
+        }
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    }
+
+    if (strlen(request->body) > 0) {
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, request->body);
+    }
+
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_callback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, (void*)&response);
+    
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
+    
+    printf("\nSending request...\n");
+    res = curl_easy_perform(curl);
+
+    if (res != CURLE_OK) {
+        printf("Error: Request failed: %s\n", curl_easy_strerror(res));
+    } else {
+        long http_code = 0;
+        double elapsed = 0.0;
+        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &http_code);
+        curl_easy_getinfo(curl, CURLINFO_TOTAL_TIME, &elapsed);
+
+        printf("\n=== Response ===\n");
+        printf("HTTP Status: %ld\n", http_code);
+        printf("Response Time: %.2f seconds\n", elapsed);
+        printf("Response Body:\n%s\n", response.data);
+        printf("================\n");
+    }
+
+    free(response.data);
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+    curl_global_cleanup();
+}
 
 int main() {
     struct APIRequest request = {0};
@@ -330,7 +420,7 @@ int main() {
                 display_request(&request);
                 break;
             case 6:
-                send_request();
+                send_request(&request);
                 break;
             case 7:
                 printf("Exiting...\n");
