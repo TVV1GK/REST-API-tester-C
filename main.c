@@ -6,9 +6,9 @@
 #define false 0
 #define true 1
 
-#define MAX_METHOD_LEN 10
+#define MAX_METHOD_LEN 8
 #define MAX_URL_LEN 512
-#define MAX_HEADERS 15
+#define MAX_HEADERS 16
 #define MAX_HEADER_LEN 1024
 #define MAX_BODY_LEN 2048
 
