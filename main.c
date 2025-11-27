@@ -298,7 +298,7 @@ void change_body(struct APIRequest* request) {
     }
 
     strcpy_s(request->body, MAX_BODY_LEN, temp_body);
-    printf("\nBody set to:\n%s", request->body);
+    printf("\nBody set to:\n%s", strlen(request->body) > 0 ? request->body : "[empty]");
     printf("\n");
 }
 
