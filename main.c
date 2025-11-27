@@ -96,7 +96,7 @@ void change_method(struct APIRequest* request) {
     clear_input_buffer();
 
     if (result != 1) {
-        printf("Invalid choice. Method has not been changed.\n");
+        printf("Error: Invalid choice. Method has not been changed.\n");
         return;
     }
     
@@ -117,7 +117,7 @@ void change_method(struct APIRequest* request) {
             strcpy_s(request->method, MAX_METHOD_LEN, "PATCH");
             break;
         default:
-            printf("Invalid choice. Method has not been changed.\n");
+            printf("Error: Invalid choice. Method has not been changed.\n");
             return;
     }
     printf("Method set to: %s\n", request->method);
@@ -143,7 +143,7 @@ void change_url(struct APIRequest* request) {
 
 void add_header(struct APIRequest* request) {
     if (request->header_count >= MAX_HEADERS) {
-        printf("Maximum headers reached! (%d)\n", MAX_HEADERS);
+        printf("Error: Maximum headers reached! (%d)\n", MAX_HEADERS);
         return;
     }
 
@@ -194,7 +194,7 @@ void delete_header(struct APIRequest* request) {
         printf("Cancelled. No header deleted.\n");
         return;
     } else if (result != 1 || choice < 1 || choice > request->header_count) {
-        printf("Invalid choice. No header deleted.\n");
+        printf("Error: Invalid choice. No header deleted.\n");
         return;
     }
 
@@ -240,7 +240,7 @@ void manage_headers(struct APIRequest* request) {
         clear_input_buffer();
 
         if (result != 1) {
-            printf("Invalid choice.\n");
+            printf("Error: Invalid choice.\n");
             continue;
         }
         
@@ -260,7 +260,7 @@ void manage_headers(struct APIRequest* request) {
             case 5:
                 return;
             default:
-                printf("Invalid choice.\n");
+                printf("Error: Invalid choice.\n");
         }
     }
 }
@@ -281,7 +281,7 @@ void change_body(struct APIRequest* request) {
         } else if (line[0] == '\n') {
             break;
         } else if (strlen(temp_body) + strlen(line) >= MAX_BODY_LEN) {
-            printf("Body too long! Maximum length is %d characters.\n", MAX_BODY_LEN - 1);
+            printf("Error: Body too long! Maximum length is %d characters.\n", MAX_BODY_LEN - 1);
             return;
         }
 
@@ -409,7 +409,7 @@ int main() {
         clear_input_buffer();
         
         if (result != 1) {
-            printf("Invalid choice. Please try again.\n");
+            printf("Error: Invalid choice. Please try again.\n");
             continue;
         }
 
@@ -436,7 +436,7 @@ int main() {
                 printf("Exiting...\n");
                 return 0;
             default:
-                printf("Invalid choice. Please try again.\n");
+                printf("Error: Invalid choice. Please try again.\n");
         }
     }
     return 0;
