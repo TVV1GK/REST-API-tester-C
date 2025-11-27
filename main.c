@@ -32,9 +32,11 @@ void display_main_menu() {
     printf("3. Manage Headers\n");
     printf("4. Change Body\n");
     printf("5. View Current Request\n");
-    printf("6. Send Request\n");
-    printf("7. Exit\n");
-    printf("Select an option (1-7): ");
+    printf("6. SEND REQUEST\n");
+    printf("7. Save Current Request Configuration\n");
+    printf("8. Load Request Configuration\n");
+    printf("9. Exit\n");
+    printf("Select an option (1-9): ");
 }
 
 void display_method_menu() {
@@ -433,6 +435,12 @@ int main() {
                 send_request(&request);
                 break;
             case 7:
+                save_request(&request);
+                break;
+            case 8:
+                load_request(&request);
+                break;
+            case 9:
                 printf("Exiting...\n");
                 return 0;
             default:
