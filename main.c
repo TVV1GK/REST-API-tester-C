@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <curl/curl.h>
+#include <time.h>
 
 #define false 0
 #define true 1
@@ -11,6 +12,8 @@
 #define MAX_HEADERS 16
 #define MAX_HEADER_LEN 1024
 #define MAX_BODY_LEN 2048
+
+#define MAX_PATH_LEN 260
 
 struct APIRequest {
     char method[MAX_METHOD_LEN];
@@ -395,6 +398,161 @@ void send_request(struct APIRequest* request) {
     curl_slist_free_all(headers);
     curl_easy_cleanup(curl);
     curl_global_cleanup();
+}
+
+void save_request(struct APIRequest* request) {
+    char filename[MAX_PATH_LEN];
+    time_t now = time(NULL);
+    strftime(filename, sizeof(filename), "request_config_%Y%m%d_%H%M%S.txt", localtime(&now));
+
+    FILE* file = fopen(filename, "w");
+    if (!file) {
+        printf("Error: Could not open file for writing\n");
+        return;
+    }
+
+    fprintf(file, "%s\n", request->method);
+    fprintf(file, "%s\n", request->url);
+    fprintf(file, "%d\n", request->header_count);
+    for (int i = 0; i < request->header_count; i++) {
+        fprintf(file, "%s\n", request->headers[i]);
+    }
+    fprintf(file, "%s\n", request->body);
+
+    fclose(file);
+    printf("Request configuration has been saved to %s\n", filename);
+}
+
+int load_method_from_file(FILE* file, char* temp_method) {
+    if (fgets(temp_method, MAX_METHOD_LEN, file) == NULL) {
+        printf("Error: Invalid file format (missing method)\n");
+        return false;
+    }
+    temp_method[strcspn(temp_method, "\n")] = '\0';
+
+    if (strcmp(temp_method, "GET") != 0 &&
+        strcmp(temp_method, "POST") != 0 &&
+        strcmp(temp_method, "PUT") != 0 &&
+        strcmp(temp_method, "DELETE") != 0 &&
+        strcmp(temp_method, "PATCH") != 0)
+    {
+        printf("Error: Invalid method in configuration file.\n");
+        return false;
+    }
+
+    return true;
+}
+
+int load_url_from_file(FILE* file, char* temp_url) {
+    fgets(temp_url, MAX_URL_LEN, file);
+    if (has_fgets_overflown_file(temp_url, MAX_URL_LEN, "URL", file)) {
+        return false;
+    }
+    temp_url[strcspn(temp_url, "\n")] = '\0';
+
+    return true;
+}
+
+int load_header_count_from_file(FILE* file, int* temp_header_count) {
+    int result = fscanf(file, "%d", temp_header_count);
+    if (result != 1) {
+        printf("Error: Invalid file format (missing or invalid header count)\n");
+        return false;
+    }
+    if (*temp_header_count < 0 || *temp_header_count > MAX_HEADERS) {
+        printf("Error: Header count is out of valid range (0-%d).\n", MAX_HEADERS);
+        return false;
+    }
+
+    clear_input_buffer_file(file);
+    return true;
+}
+
+int load_headers_from_file(FILE* file, char temp_headers[MAX_HEADERS][MAX_HEADER_LEN], int header_count) {
+    char buffer[MAX_HEADER_LEN];
+    
+    for (int i = 0; i < header_count; i++) {
+        if (fgets(buffer, MAX_HEADER_LEN, file) == NULL) {
+            printf("Error: Invalid file format (missing header %d)\n", i + 1);
+            return false;
+        }
+        if (has_fgets_overflown_file(buffer, MAX_HEADER_LEN, "Header", file)) {
+            return false;
+        }
+        buffer[strcspn(buffer, "\n")] = '\0';
+        strcpy_s(temp_headers[i], MAX_HEADER_LEN, buffer);
+    }
+
+    return true;
+}
+
+int load_body_from_file(FILE* file, char* temp_body) {
+    temp_body[0] = '\0';
+    char line[MAX_BODY_LEN];
+    
+    while (fgets(line, MAX_BODY_LEN, file) != NULL) {
+        if (has_fgets_overflown_file(line, MAX_BODY_LEN, "Body", file)) {
+            return false;
+        } else if (strlen(temp_body) + strlen(line) >= MAX_BODY_LEN) {
+            printf("Error: Body too long! Maximum length is %d characters.\n", MAX_BODY_LEN - 1);
+            return false;
+        }
+        
+        if (strlen(temp_body) > 0) {
+            strcat_s(temp_body, MAX_BODY_LEN, "\n");
+        }
+        line[strcspn(line, "\n")] = '\0';
+        strcat_s(temp_body, MAX_BODY_LEN, line);
+    }
+
+    return true;
+}
+
+void load_request(struct APIRequest* request) {
+    printf("\nEnter request configuration filepath (leave empty to cancel): ");
+    char path[MAX_PATH_LEN];
+    fgets(path, MAX_PATH_LEN, stdin);
+
+    if (has_fgets_overflown(path, MAX_PATH_LEN, "Path")) {
+        printf("Loading request configuration cancelled.\n");
+        return;
+    } else if (path[0] == '\n') {
+        printf("Cancelled.\n");
+        return;
+    }
+
+    path[strcspn(path, "\n")] = '\0';
+
+    FILE* file = fopen(path, "r");
+    if (!file) {
+        printf("Error: Could not open file for reading\n");
+        return;
+    }
+
+    struct APIRequest temp_request = {0};
+
+    if (!load_method_from_file(file, temp_request.method) ||
+        !load_url_from_file(file, temp_request.url) ||
+        !load_header_count_from_file(file, &temp_request.header_count) || 
+        !load_headers_from_file(file, temp_request.headers, temp_request.header_count) ||
+        !load_body_from_file(file, temp_request.body))
+    {
+        printf("Loading request configuration cancelled.\n");
+        fclose(file);
+        return;
+    }
+
+    strcpy_s(request->method, MAX_METHOD_LEN, temp_request.method);
+    strcpy_s(request->url, MAX_URL_LEN, temp_request.url);
+    request->header_count = temp_request.header_count;
+    for (int i = 0; i < temp_request.header_count; i++) {
+        strcpy_s(request->headers[i], MAX_HEADER_LEN, temp_request.headers[i]);
+    }
+    strcpy_s(request->body, MAX_BODY_LEN, temp_request.body);
+
+    fclose(file);
+    printf("Request configuration loaded successfully from %s\n", path);
+    display_request(request);
 }
 
 int main() {
