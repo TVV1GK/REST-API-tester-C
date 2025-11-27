@@ -108,12 +108,15 @@ void change_method(struct APIRequest* request) {
 }
 
 void change_url(struct APIRequest* request) {
-    printf("\nEnter request URL: ");
+    printf("\nEnter request URL (leave empty to cancel): ");
     char temp_url[MAX_URL_LEN];
     fgets(temp_url, MAX_URL_LEN, stdin);
 
     if (has_fgets_overflown(temp_url, MAX_URL_LEN, "URL")) {
         printf("URL has not been changed.\n");
+        return;
+    } else if (temp_url[0] == '\n') {
+        printf("Cancelled. URL has not been changed.\n");
         return;
     }
 
@@ -128,12 +131,15 @@ void add_header(struct APIRequest* request) {
         return;
     }
 
-    printf("\nEnter header (e.g., Content-Type: application/json): ");
+    printf("\nEnter header (e.g., Content-Type: application/json) (leave empty to cancel): ");
     char temp_header[MAX_HEADER_LEN];
     fgets(temp_header, MAX_HEADER_LEN, stdin);
 
     if (has_fgets_overflown(temp_header, MAX_HEADER_LEN, "Header")) {
         printf("Header has not been added.\n");
+        return;
+    } else if (temp_header[0] == '\n') {
+        printf("Cancelled. No header added.\n");
         return;
     }
 
