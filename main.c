@@ -57,24 +57,34 @@ void display_header_menu() {
     printf("Select option (1-5): ");
 }
 
-void clear_input_buffer() {
+void clear_input_buffer_file(FILE* file) {
     int c;
     do {
-        c = getchar();
+        c = fgetc(file);
     }
-    while (c != '\n' && c != '\0');
+    while (c != '\n' && c != EOF);
 }
 
-int has_fgets_overflown(char* buffer, int max_len, const char* name) {
+void clear_input_buffer() {
+    clear_input_buffer_file(stdin);
+}
+
+int has_fgets_overflown_file(char* buffer, int max_len, const char* name, FILE* file) {
     if (buffer[strcspn(buffer, "\n")] == '\0') {
-        int c = getchar();
-        if (c != '\n' && c != '\0') {
-            clear_input_buffer();
-            printf("%s too long! Maximum length is %d characters.\n", name, max_len - 1);
+        int c = fgetc(file);
+        if (c != '\n' && c != EOF) {
+            clear_input_buffer_file(file);
+            if (name != NULL) {
+                printf("Error: %s too long! Maximum length is %d characters.\n", name, max_len - 1);
+            }
             return true;
         }
     }
     return false;
+}
+
+int has_fgets_overflown(char* buffer, int max_len, const char* name) {
+    return has_fgets_overflown_file(buffer, max_len, name, stdin);
 }
 
 void change_method(struct APIRequest* request) {
