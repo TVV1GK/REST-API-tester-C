@@ -403,7 +403,7 @@ void send_request(struct APIRequest* request) {
 void save_request(struct APIRequest* request) {
     char filename[MAX_PATH_LEN];
     time_t now = time(NULL);
-    strftime(filename, sizeof(filename), "request_config_%Y%m%d_%H%M%S.txt", localtime(&now));
+    strftime(filename, MAX_PATH_LEN, "request_config_%Y%m%d_%H%M%S.txt", localtime(&now));
 
     FILE* file = fopen(filename, "w");
     if (!file) {
