@@ -3,30 +3,21 @@
 #include <string.h>
 #include <curl/curl.h>
 #include <time.h>
+#include "file_io.h"
 
 #define false 0
 #define true 1
 
-#define MAX_METHOD_LEN 8
-#define MAX_URL_LEN 512
-#define MAX_HEADERS 16
-#define MAX_HEADER_LEN 1024
-#define MAX_BODY_LEN 2048
-
-#define MAX_PATH_LEN 260
-
-struct APIRequest {
-    char method[MAX_METHOD_LEN];
-    char url[MAX_URL_LEN];
-    char headers[MAX_HEADERS][MAX_HEADER_LEN];
-    int header_count;
-    char body[MAX_BODY_LEN];
-};
+#define INITIAL_HEADER_CAPACITY 4
+#define INITIAL_BUFFER_SIZE 256
 
 struct ResponseData {
     char* data;
     size_t size;
 };
+
+time_t start_time = 0;
+
 
 void display_main_menu() {
     printf("\n=== REST API Tester ===\n");
@@ -62,34 +53,144 @@ void display_header_menu() {
     printf("Select option (1-5): ");
 }
 
-void clear_input_buffer_file(FILE* file) {
-    int c;
-    do {
-        c = fgetc(file);
+void printf_e_malloc_failed() {
+    printf("Error: Memory allocation failed.\n");
+}
+
+void printf_e_invalid_choice() {
+    printf("Error: Invalid choice.\n");
+}
+
+void printf_e_read_failed() {
+    printf("Error: Reading input failed.\n");
+}
+
+void write_log() {
+    FILE* log_file = fopen("log.txt", "a");
+    if (!log_file) {
+        printf("Error: Could not open log file.\n");
+        return;
     }
-    while (c != '\n' && c != EOF);
+
+    char time_str[50];
+    
+
+    if (start_time == 0) {
+        start_time = time(NULL);
+
+        struct tm* tm_info = localtime(&start_time);
+        strftime(time_str, sizeof(time_str), "%Y-%m-%d %H:%M:%S", tm_info);
+
+        fprintf(log_file, "[%s] Program started\n", time_str);
+    } else {
+        time_t end_time = time(NULL);
+        double duration = difftime(end_time, start_time);
+
+        struct tm* tm_info = localtime(&start_time);
+        strftime(time_str, sizeof(time_str), "%Y-%m-%d %H:%M:%S", tm_info);
+
+        fprintf(log_file, "[%s] Program ended. Runtime: %.0f seconds\n", time_str, duration);
+    }
+
+    fclose(log_file);
+}
+
+char* string_duplicate(const char* str) {
+    if (!str)
+        return NULL;
+    size_t len = strlen(str);
+    char* new_str = (char*)malloc(len + 1);
+    if(!new_str) {
+        return NULL;
+    }
+    strcpy(new_str, str);
+    return new_str;
+}
+
+void init_request(struct APIRequest* request) {
+    request->method = string_duplicate("GET");
+    request->url = string_duplicate("");
+    request->headers = (char**)malloc(INITIAL_HEADER_CAPACITY * sizeof(char*));
+    request->header_count = 0;
+    request->header_capacity = INITIAL_HEADER_CAPACITY;
+    request->body = string_duplicate("");
+
+    if (!request->method ||
+        !request->url ||
+        !request->headers ||
+        !request->body
+    ) {
+        printf_e_malloc_failed();
+        printf("Exiting due to failure during initialization...\n");
+        exit(EXIT_FAILURE);
+    }
+}
+
+void free_request(struct APIRequest* request) {
+    free(request->method);
+    free(request->url);
+    for (int i = 0; i < request->header_count; i++) {
+        free(request->headers[i]);
+    }
+    free(request->headers);
+    free(request->body);
+}
+
+int read_next_char(char* ch) {
+    *ch = fgetc(stdin);
+
+    if (*ch == EOF || *ch == '\n') {
+        return false;
+    }
+
+    return true;
 }
 
 void clear_input_buffer() {
-    clear_input_buffer_file(stdin);
+    char c;
+    while (read_next_char(&c));
 }
 
-int has_fgets_overflown_file(char* buffer, int max_len, const char* name, FILE* file) {
-    if (buffer[strcspn(buffer, "\n")] == '\0') {
-        int c = fgetc(file);
-        if (c != '\n' && c != EOF) {
-            clear_input_buffer_file(file);
-            if (name != NULL) {
-                printf("Error: %s too long! Maximum length is %d characters.\n", name, max_len - 1);
-            }
-            return true;
+char* read_line_dynamic() {
+    size_t buffer_size = INITIAL_BUFFER_SIZE;
+    char* buffer = (char*)malloc(buffer_size);
+    if (!buffer) {
+        printf_e_malloc_failed();
+        return NULL;
+    }
+
+    if (!fgets(buffer, buffer_size, stdin)) {
+        printf_e_read_failed();
+        free(buffer);
+        return NULL;
+    }
+
+    while (buffer[strcspn(buffer, "\n")] == '\0') {
+        char c;
+        if (!read_next_char(&c)) {
+            break;
+        }
+        
+        size_t len = strlen(buffer);
+        buffer_size *= 2;
+        char* new_buffer = (char*)realloc(buffer, buffer_size);
+        if (!new_buffer) {
+            printf_e_malloc_failed();
+            free(buffer);
+            return NULL;
+        }
+        buffer = new_buffer;
+        buffer[len] = c;
+        
+        if (!fgets(buffer + len + 1, buffer_size - len - 1, stdin)) {
+            printf_e_read_failed();
+            free(buffer);
+            return NULL;
         }
     }
-    return false;
-}
 
-int has_fgets_overflown(char* buffer, int max_len, const char* name) {
-    return has_fgets_overflown_file(buffer, max_len, name, stdin);
+    buffer[strcspn(buffer, "\n")] = '\0';
+    return buffer;
 }
 
 void change_method(struct APIRequest* request) {
@@ -101,71 +202,94 @@ void change_method(struct APIRequest* request) {
     clear_input_buffer();
 
     if (result != 1) {
-        printf("Error: Invalid choice. Method has not been changed.\n");
+        printf_e_invalid_choice();
+        printf("Method has not been changed.\n");
         return;
     }
     
+    const char* new_method = NULL;
     switch (choice) {
         case 1:
-            strcpy_s(request->method, MAX_METHOD_LEN, "GET");
+            new_method = "GET";
             break;
         case 2:
-            strcpy_s(request->method, MAX_METHOD_LEN, "POST");
+            new_method = "POST";
             break;
         case 3:
-            strcpy_s(request->method, MAX_METHOD_LEN, "PUT");
+            new_method = "PUT";
             break;
         case 4:
-            strcpy_s(request->method, MAX_METHOD_LEN, "DELETE");
+            new_method = "DELETE";
             break;
         case 5:
-            strcpy_s(request->method, MAX_METHOD_LEN, "PATCH");
+            new_method = "PATCH";
             break;
         default:
-            printf("Error: Invalid choice. Method has not been changed.\n");
+            printf_e_invalid_choice();
+            printf("Method has not been changed.\n");
             return;
     }
+    
+    char* new_method_str = string_duplicate(new_method);
+    if (!new_method_str) {
+        printf_e_malloc_failed();
+        printf("Method has not been changed.\n");
+        return;
+    }
+
+    free(request->method);
+    request->method = new_method_str;
     printf("Method set to: %s\n", request->method);
 }
 
 void change_url(struct APIRequest* request) {
     printf("\nEnter request URL (leave empty to cancel): ");
-    char temp_url[MAX_URL_LEN];
-    fgets(temp_url, MAX_URL_LEN, stdin);
-
-    if (has_fgets_overflown(temp_url, MAX_URL_LEN, "URL")) {
+    char* temp_url = read_line_dynamic();
+    
+    if (!temp_url) {
         printf("URL has not been changed.\n");
-        return;
-    } else if (temp_url[0] == '\n') {
-        printf("Cancelled. URL has not been changed.\n");
         return;
     }
 
-    temp_url[strcspn(temp_url, "\n")] = '\0';
-    strcpy_s(request->url, MAX_URL_LEN, temp_url);
+    if (temp_url[0] == '\0') {
+        printf("Cancelled. URL has not been changed.\n");
+        free(temp_url);
+        return;
+    }
+
+    free(request->url);
+    request->url = temp_url;
     printf("URL set to: %s\n", request->url);
 }
 
 void add_header(struct APIRequest* request) {
-    if (request->header_count >= MAX_HEADERS) {
-        printf("Error: Maximum headers reached! (%d)\n", MAX_HEADERS);
-        return;
-    }
-
     printf("\nEnter header (e.g., Content-Type: application/json) (leave empty to cancel): ");
-    char temp_header[MAX_HEADER_LEN];
-    fgets(temp_header, MAX_HEADER_LEN, stdin);
-
-    if (has_fgets_overflown(temp_header, MAX_HEADER_LEN, "Header")) {
+    char* temp_header = read_line_dynamic();
+    
+    if (!temp_header) {
         printf("Header has not been added.\n");
         return;
-    } else if (temp_header[0] == '\n') {
-        printf("Cancelled. No header added.\n");
+    }
+
+    if (temp_header[0] == '\0') {
+        printf("Cancelled. Header has not been added.\n");
+        free(temp_header);
         return;
     }
 
-    temp_header[strcspn(temp_header, "\n")] = '\0';
-    strcpy_s(request->headers[request->header_count], MAX_HEADER_LEN, temp_header);
+    if (request->header_count >= request->header_capacity) {
+        request->header_capacity *= 2;
+        char** new_headers = (char**)realloc(request->headers, request->header_capacity * sizeof(char*));
+        if (!new_headers) {
+            printf_e_malloc_failed();
+            printf("Header has not been added.\n");
+            free(temp_header);
+            return;
+        }
+        request->headers = new_headers;
+    }
+
+    request->headers[request->header_count] = temp_header;
     request->header_count++;
     printf("Header added: %s\n", request->headers[request->header_count - 1]);
 }
@@ -195,21 +319,23 @@ void delete_header(struct APIRequest* request) {
 
     clear_input_buffer();
 
-    if(result && choice == 0) {
+    if (result && choice == 0) {
         printf("Cancelled. No header deleted.\n");
         return;
     } else if (result != 1 || choice < 1 || choice > request->header_count) {
-        printf("Error: Invalid choice. No header deleted.\n");
+        printf_e_invalid_choice();
+        printf("No header deleted.\n");
         return;
     }
 
-    char deleted_header[MAX_HEADER_LEN];
-    strcpy_s(deleted_header, MAX_HEADER_LEN, request->headers[choice - 1]);
+    char* deleted_header = request->headers[choice - 1];
+    
     for (int i = choice - 1; i < request->header_count - 1; i++) {
-        strcpy_s(request->headers[i], MAX_HEADER_LEN, request->headers[i + 1]);
+        request->headers[i] = request->headers[i + 1];
     }
     request->header_count--;
     printf("Header %d deleted: %s\n", choice, deleted_header);
+    free(deleted_header);
 }
 
 void delete_all_headers(struct APIRequest* request) {
@@ -231,6 +357,9 @@ void delete_all_headers(struct APIRequest* request) {
         return;
     }
 
+    for (int i = 0; i < request->header_count; i++) {
+        free(request->headers[i]);
+    }
     request->header_count = 0;
     printf("All headers deleted.\n");
 }
@@ -245,7 +374,8 @@ void manage_headers(struct APIRequest* request) {
         clear_input_buffer();
 
         if (result != 1) {
-            printf("Error: Invalid choice.\n");
+            printf_e_invalid_choice();
+            printf("Please try again.\n");
             continue;
         }
         
@@ -265,7 +395,8 @@ void manage_headers(struct APIRequest* request) {
             case 5:
                 return;
             default:
-                printf("Error: Invalid choice.\n");
+                printf_e_invalid_choice();
+                printf("Please try again.\n");
         }
     }
 }
@@ -273,31 +404,57 @@ void manage_headers(struct APIRequest* request) {
 void change_body(struct APIRequest* request) {
     printf("\nEnter request body (press Enter twice to finish):\n");
     
-    char line[MAX_BODY_LEN];
-    char temp_body[MAX_BODY_LEN] = "";
+    size_t body_capacity = INITIAL_BUFFER_SIZE;
+    char* temp_body = (char*)malloc(body_capacity);
+    if (!temp_body) {
+        printf_e_malloc_failed();
+        printf("Body has not been changed.\n");
+        return;
+    }
+    temp_body[0] = '\0';
     
     while (true) {
         printf("> ");
-        fgets(line, MAX_BODY_LEN, stdin);
-
-        if (has_fgets_overflown(line, MAX_BODY_LEN, "Body")) {
+        char* line = read_line_dynamic();
+        if (!line) {
             printf("Body has not been changed.\n");
-            return;
-        } else if (line[0] == '\n') {
-            break;
-        } else if (strlen(temp_body) + strlen(line) >= MAX_BODY_LEN) {
-            printf("Error: Body too long! Maximum length is %d characters.\n", MAX_BODY_LEN - 1);
+            free(temp_body);
             return;
         }
 
-        if (strlen(temp_body) > 0) {
-            strcat_s(temp_body, MAX_BODY_LEN, "\n");
+        if (line[0] == '\0') {
+            free(line);
+            break;
         }
-        line[strcspn(line, "\n")] = '\0';
-        strcat_s(temp_body, MAX_BODY_LEN, line);
+
+        size_t current_len = strlen(temp_body);
+        size_t line_len = strlen(line);
+        size_t needed = current_len + line_len + 2;
+        
+        if (needed > body_capacity) {
+            while (body_capacity < needed) {
+                body_capacity *= 2;
+            }
+            char* new_body = (char*)realloc(temp_body, body_capacity);
+            if (!new_body) {
+                printf_e_malloc_failed();
+                printf("Body has not been changed.\n");
+                free(line);
+                free(temp_body);
+                return;
+            }
+            temp_body = new_body;
+        }
+
+        if (current_len > 0) {
+            strcat(temp_body, "\n");
+        }
+        strcat(temp_body, line);
+        free(line);
     }
 
-    strcpy_s(request->body, MAX_BODY_LEN, temp_body);
+    free(request->body);
+    request->body = temp_body;
     printf("\nBody set to:\n%s", strlen(request->body) > 0 ? request->body : "[empty]");
     printf("\n");
 }
@@ -320,7 +477,7 @@ static size_t write_callback(void* data, size_t size, size_t nmemb, void* client
     char* ptr = realloc(mem->data, mem->size + realsize + 1);
     
     if (!ptr) {
-        printf("Error: Not enough memory for response\n");
+        printf_e_malloc_failed();
         return 0;
     }
     
@@ -401,163 +558,22 @@ void send_request(struct APIRequest* request) {
 }
 
 void save_request(struct APIRequest* request) {
-    char filename[MAX_PATH_LEN];
-    time_t now = time(NULL);
-    strftime(filename, MAX_PATH_LEN, "request_config_%Y%m%d_%H%M%S.txt", localtime(&now));
-
-    FILE* file = fopen(filename, "w");
-    if (!file) {
-        printf("Error: Could not open file for writing\n");
-        return;
-    }
-
-    fprintf(file, "%s\n", request->method);
-    fprintf(file, "%s\n", request->url);
-    fprintf(file, "%d\n", request->header_count);
-    for (int i = 0; i < request->header_count; i++) {
-        fprintf(file, "%s\n", request->headers[i]);
-    }
-    fprintf(file, "%s\n", request->body);
-
-    fclose(file);
-    printf("Request configuration has been saved to %s\n", filename);
-}
-
-int load_method_from_file(FILE* file, char* temp_method) {
-    if (fgets(temp_method, MAX_METHOD_LEN, file) == NULL) {
-        printf("Error: Invalid file format (missing method)\n");
-        return false;
-    }
-    temp_method[strcspn(temp_method, "\n")] = '\0';
-
-    if (strcmp(temp_method, "GET") != 0 &&
-        strcmp(temp_method, "POST") != 0 &&
-        strcmp(temp_method, "PUT") != 0 &&
-        strcmp(temp_method, "DELETE") != 0 &&
-        strcmp(temp_method, "PATCH") != 0)
-    {
-        printf("Error: Invalid method in configuration file.\n");
-        return false;
-    }
-
-    return true;
-}
-
-int load_url_from_file(FILE* file, char* temp_url) {
-    fgets(temp_url, MAX_URL_LEN, file);
-    if (has_fgets_overflown_file(temp_url, MAX_URL_LEN, "URL", file)) {
-        return false;
-    }
-    temp_url[strcspn(temp_url, "\n")] = '\0';
-
-    return true;
-}
-
-int load_header_count_from_file(FILE* file, int* temp_header_count) {
-    int result = fscanf(file, "%d", temp_header_count);
-    if (result != 1) {
-        printf("Error: Invalid file format (missing or invalid header count)\n");
-        return false;
-    }
-    if (*temp_header_count < 0 || *temp_header_count > MAX_HEADERS) {
-        printf("Error: Header count is out of valid range (0-%d).\n", MAX_HEADERS);
-        return false;
-    }
-
-    clear_input_buffer_file(file);
-    return true;
-}
-
-int load_headers_from_file(FILE* file, char temp_headers[MAX_HEADERS][MAX_HEADER_LEN], int header_count) {
-    char buffer[MAX_HEADER_LEN];
-    
-    for (int i = 0; i < header_count; i++) {
-        if (fgets(buffer, MAX_HEADER_LEN, file) == NULL) {
-            printf("Error: Invalid file format (missing header %d)\n", i + 1);
-            return false;
-        }
-        if (has_fgets_overflown_file(buffer, MAX_HEADER_LEN, "Header", file)) {
-            return false;
-        }
-        buffer[strcspn(buffer, "\n")] = '\0';
-        strcpy_s(temp_headers[i], MAX_HEADER_LEN, buffer);
-    }
-
-    return true;
-}
-
-int load_body_from_file(FILE* file, char* temp_body) {
-    temp_body[0] = '\0';
-    char line[MAX_BODY_LEN];
-    
-    while (fgets(line, MAX_BODY_LEN, file) != NULL) {
-        if (has_fgets_overflown_file(line, MAX_BODY_LEN, "Body", file)) {
-            return false;
-        } else if (strlen(temp_body) + strlen(line) >= MAX_BODY_LEN) {
-            printf("Error: Body too long! Maximum length is %d characters.\n", MAX_BODY_LEN - 1);
-            return false;
-        }
-        
-        if (strlen(temp_body) > 0) {
-            strcat_s(temp_body, MAX_BODY_LEN, "\n");
-        }
-        line[strcspn(line, "\n")] = '\0';
-        strcat_s(temp_body, MAX_BODY_LEN, line);
-    }
-
-    return true;
+    save_request_to_file(request);
 }
 
 void load_request(struct APIRequest* request) {
-    printf("\nEnter request configuration filepath (leave empty to cancel): ");
-    char path[MAX_PATH_LEN];
-    fgets(path, MAX_PATH_LEN, stdin);
-
-    if (has_fgets_overflown(path, MAX_PATH_LEN, "Path")) {
-        printf("Loading request configuration cancelled.\n");
-        return;
-    } else if (path[0] == '\n') {
-        printf("Cancelled.\n");
-        return;
+    if (load_request_from_file(request)) {
+        display_request(request);
     }
-
-    path[strcspn(path, "\n")] = '\0';
-
-    FILE* file = fopen(path, "r");
-    if (!file) {
-        printf("Error: Could not open file for reading\n");
-        return;
-    }
-
-    struct APIRequest temp_request = {0};
-
-    if (!load_method_from_file(file, temp_request.method) ||
-        !load_url_from_file(file, temp_request.url) ||
-        !load_header_count_from_file(file, &temp_request.header_count) || 
-        !load_headers_from_file(file, temp_request.headers, temp_request.header_count) ||
-        !load_body_from_file(file, temp_request.body))
-    {
-        printf("Loading request configuration cancelled.\n");
-        fclose(file);
-        return;
-    }
-
-    strcpy_s(request->method, MAX_METHOD_LEN, temp_request.method);
-    strcpy_s(request->url, MAX_URL_LEN, temp_request.url);
-    request->header_count = temp_request.header_count;
-    for (int i = 0; i < temp_request.header_count; i++) {
-        strcpy_s(request->headers[i], MAX_HEADER_LEN, temp_request.headers[i]);
-    }
-    strcpy_s(request->body, MAX_BODY_LEN, temp_request.body);
-
-    fclose(file);
-    printf("Request configuration loaded successfully from %s\n", path);
-    display_request(request);
 }
 
+#ifndef UNIT_TEST
 int main() {
-    struct APIRequest request = {0};
-    strcpy_s(request.method, MAX_METHOD_LEN, "GET");
+    atexit(write_log);
+    write_log();
+    
+    struct APIRequest request;
+    init_request(&request);
     printf("Welcome to REST API Tester\n");
 
     int choice;
@@ -569,7 +585,8 @@ int main() {
         clear_input_buffer();
         
         if (result != 1) {
-            printf("Error: Invalid choice. Please try again.\n");
+            printf_e_invalid_choice();
+            printf("Please try again.\n");
             continue;
         }
 
@@ -600,10 +617,13 @@ int main() {
                 break;
             case 9:
                 printf("Exiting...\n");
+                free_request(&request);
                 return 0;
             default:
-                printf("Error: Invalid choice. Please try again.\n");
+                printf_e_invalid_choice();
+                printf("Please try again.\n");
         }
     }
     return 0;
 }
+#endif
