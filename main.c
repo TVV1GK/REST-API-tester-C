@@ -86,7 +86,7 @@ void write_log() {
         time_t end_time = time(NULL);
         double duration = difftime(end_time, start_time);
 
-        struct tm* tm_info = localtime(&start_time);
+        struct tm* tm_info = localtime(&end_time);
         strftime(time_str, sizeof(time_str), "%Y-%m-%d %H:%M:%S", tm_info);
 
         fprintf(log_file, "[%s] Program ended. Runtime: %.0f seconds\n", time_str, duration);
